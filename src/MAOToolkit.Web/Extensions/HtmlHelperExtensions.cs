@@ -15,9 +15,6 @@ public static class HtmlHelperExtensions
     /// <summary>
     /// Insert Meta Keywords
     /// </summary>
-    /// <param name="htmlHelper"></param>
-    /// <param name="keywords"></param>
-    /// <returns></returns>
     public static IHtmlContent MetaKeywords(this IHtmlHelper htmlHelper, string? keywords)
     {
         if (String.IsNullOrEmpty(keywords))
@@ -28,9 +25,6 @@ public static class HtmlHelperExtensions
     /// <summary>
     /// Insert Meta Description
     /// </summary>
-    /// <param name="htmlHelper"></param>
-    /// <param name="description"></param>
-    /// <returns></returns>
     public static IHtmlContent MetaDescription(this IHtmlHelper htmlHelper, string? description)
     {
         if (String.IsNullOrEmpty(description))
@@ -41,9 +35,6 @@ public static class HtmlHelperExtensions
     /// <summary>
     /// Insert Canonical meta tag.
     /// </summary>
-    /// <param rel="htmlHelper"></param>
-    /// <param rel="canonical"></param>
-    /// <returns></returns>
     public static IHtmlContent LinkCanonical(this IHtmlHelper htmlHelper, string? canonical)
     {
         if (String.IsNullOrEmpty(canonical))
@@ -56,7 +47,10 @@ public static class HtmlHelperExtensions
     /// </summary>
     public static IHtmlContent DescriptionFor<TModel, TValue>(this IHtmlHelper<TModel> htmlHelper, Expression<Func<TModel, TValue>> expression)
     {
-        var modelExplorer = htmlHelper.ViewContext.HttpContext.RequestServices.GetRequiredService<ModelExpressionProvider>().CreateModelExpression(htmlHelper.ViewData, expression);
+        var modelExplorer = htmlHelper.ViewContext.HttpContext.RequestServices
+            .GetRequiredService<ModelExpressionProvider>()
+            .CreateModelExpression(htmlHelper.ViewData, expression);
+        
         string? description = modelExplorer.Metadata.Description;
 
         return new HtmlString(description);
@@ -65,17 +59,47 @@ public static class HtmlHelperExtensions
     /// <summary>
     /// Insert question mark with description for property from ModelMetadata.
     /// </summary>
-    public static IHtmlContent HintFor<TModel, TValue>(this IHtmlHelper<TModel> htmlHelper, Expression<Func<TModel, TValue>> expression)
+    public static IHtmlContent HintFor<TModel, TValue>(
+        this IHtmlHelper<TModel> htmlHelper,
+        Expression<Func<TModel, TValue>> expression)
     {
-        var modelExplorer = htmlHelper.ViewContext.HttpContext.RequestServices.GetRequiredService<ModelExpressionProvider>().CreateModelExpression(htmlHelper.ViewData, expression);
+        ArgumentNullException.ThrowIfNull(htmlHelper);
+        ArgumentNullException.ThrowIfNull(expression);
+
+        var modelExplorer = htmlHelper.ViewContext.HttpContext.RequestServices
+            .GetRequiredService<ModelExpressionProvider>()
+            .CreateModelExpression(htmlHelper.ViewData, expression);
+        
         string? description = modelExplorer.Metadata.Description;
 
-        if (!String.IsNullOrEmpty(description))
-        {
-            return new HtmlString($"<span class=\"bi bi-question-circle-fill text-muted\" style=\"cursor:pointer\" data-bs-toggle=\"tooltip\" title=\"{description}\" tabindex=\"0\"></span>");
-        }
+        return !String.IsNullOrEmpty(description)
+            ? new HtmlString($"<span class=\"bi bi-question-circle-fill text-muted\" style=\"cursor:pointer\" data-bs-toggle=\"tooltip\" title=\"{htmlHelper.Encode(description)}\" tabindex=\"0\"></span>")
+            : HtmlString.Empty;
+    }
+    
+    /// <summary>
+    /// Insert question mark with description for property from ModelMetadata.
+    /// </summary>
+    public static IHtmlContent HintFor<TModelItem>(
+        this IHtmlHelper<IEnumerable<TModelItem>> htmlHelper,
+        Expression<Func<TModelItem, object?>> expression)
+    {
+        ArgumentNullException.ThrowIfNull(htmlHelper);
+        ArgumentNullException.ThrowIfNull(expression);
 
-        return HtmlString.Empty;
+        var viewData = new ViewDataDictionary<TModelItem>(
+            htmlHelper.MetadataProvider,
+            htmlHelper.ViewData.ModelState);
+
+        var modelExplorer = htmlHelper.ViewContext.HttpContext.RequestServices
+            .GetRequiredService<ModelExpressionProvider>()
+            .CreateModelExpression(viewData, expression);
+
+        string? description = modelExplorer.Metadata.Description;
+
+        return !String.IsNullOrEmpty(description)
+            ? new HtmlString($"<span class=\"bi bi-question-circle-fill text-muted\" style=\"cursor:pointer\" data-bs-toggle=\"tooltip\" title=\"{htmlHelper.Encode(description)}\" tabindex=\"0\"></span>")
+            : HtmlString.Empty;
     }
         
     /// <summary>
@@ -116,12 +140,9 @@ public static class HtmlHelperExtensions
             throw new InvalidOperationException("Expression must be a member expression");
 
         var displayAttr = typeof(TModel).GetProperty(memberExpression.Member.Name)?.GetCustomAttribute<DisplayAttribute>();
-        if (displayAttr is not null)
-        {
-            return new HtmlString(htmlHelper.Encode(displayAttr.GetPrompt()));
-        }
-
-        return HtmlString.Empty;
+        return displayAttr is not null
+            ? new HtmlString(htmlHelper.Encode(displayAttr.GetPrompt()))
+            : HtmlString.Empty;
     }
 
     /// <summary>
