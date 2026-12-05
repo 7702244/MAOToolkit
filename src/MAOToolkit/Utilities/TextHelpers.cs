@@ -598,30 +598,24 @@ public static class TextHelpers
     /// </summary>
     public static string GetDisplayName<T>(Expression<Func<T, object?>> expression)
     {
-        MemberInfo? memberInfo = null;
+        ArgumentNullException.ThrowIfNull(expression);
 
-        var propertyExpression = expression.Body;
+        var body = expression.Body;
 
-        var memberExpr = propertyExpression as MemberExpression;
-        if (memberExpr == null)
+        if (body is UnaryExpression { NodeType: ExpressionType.Convert or ExpressionType.ConvertChecked } unary)
         {
-            if (propertyExpression is UnaryExpression unaryExpr && unaryExpr.NodeType == ExpressionType.Convert)
-            {
-                memberExpr = unaryExpr.Operand as MemberExpression;
-            }
+            body = unary.Operand;
         }
 
-        if (memberExpr != null && memberExpr.Member.MemberType == MemberTypes.Property)
+        if (body is not MemberExpression { Member: PropertyInfo propertyInfo })
         {
-            memberInfo = memberExpr.Member;
+            throw new ArgumentException(
+                "A property reference expression was expected.",
+                nameof(expression));
         }
 
-        if (memberInfo == null)
-        {
-            throw new ArgumentException("No property reference expression was found.", nameof(expression));
-        }
-
-        return memberInfo.GetCustomAttribute<DisplayAttribute>()?.GetName() ?? memberInfo.Name;
+        return propertyInfo.GetCustomAttribute<DisplayAttribute>()?.GetName()
+               ?? propertyInfo.Name;
     }
         
     /// <summary>
