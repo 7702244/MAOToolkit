@@ -80,9 +80,9 @@ public static class HtmlHelperExtensions
     /// <summary>
     /// Insert question mark with description for property from ModelMetadata.
     /// </summary>
-    public static IHtmlContent HintFor<TModelItem>(
+    public static IHtmlContent HintFor<TModelItem, TValue>(
         this IHtmlHelper<IEnumerable<TModelItem>> htmlHelper,
-        Expression<Func<TModelItem, object?>> expression)
+        Expression<Func<TModelItem, TValue>> expression)
     {
         ArgumentNullException.ThrowIfNull(htmlHelper);
         ArgumentNullException.ThrowIfNull(expression);
@@ -105,9 +105,9 @@ public static class HtmlHelperExtensions
     /// <summary>
     /// Insert SortLink for property from ModelMetadata.
     /// </summary>
-    public static IHtmlContent SortLinkFor<TModelItem>(
+    public static IHtmlContent SortLinkFor<TModelItem, TValue>(
         this IHtmlHelper<IEnumerable<TModelItem>> htmlHelper,
-        Expression<Func<TModelItem, object?>> expression,
+        Expression<Func<TModelItem, TValue>> expression,
         string? title = null)
     {
         string name = !String.IsNullOrEmpty(title) ? title : TextHelpers.GetDisplayName(expression);
@@ -150,11 +150,14 @@ public static class HtmlHelperExtensions
     /// </summary>
     public static IEnumerable<SelectListItem> GetEnumSelectList<TEnum>(this IHtmlHelper html, string selectedValue) where TEnum : struct
     {
-        var selectList = html.GetEnumSelectList<TEnum>();
+        var selectList = html.GetEnumSelectList<TEnum>().ToList();
 
-        foreach (var item in selectList.Where(x => x.Value == selectedValue))
+        foreach (var item in selectList)
         {
-            item.Selected = true;
+            if (item.Value == selectedValue)
+            {
+                item.Selected = true;   
+            }
         }
 
         return selectList;

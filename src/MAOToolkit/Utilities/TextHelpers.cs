@@ -596,13 +596,15 @@ public static class TextHelpers
     /// <summary>
     /// Gets the name from the DisplayAttribute of the selected property or its name.
     /// </summary>
-    public static string GetDisplayName<T>(Expression<Func<T, object?>> expression)
+    public static string GetDisplayName<T, TValue>(
+        Expression<Func<T, TValue>> expression)
     {
         ArgumentNullException.ThrowIfNull(expression);
 
         var body = expression.Body;
 
-        if (body is UnaryExpression { NodeType: ExpressionType.Convert or ExpressionType.ConvertChecked } unary)
+        // Handle boxing conversions
+        while (body is UnaryExpression { NodeType: ExpressionType.Convert or ExpressionType.ConvertChecked } unary)
         {
             body = unary.Operand;
         }
@@ -621,38 +623,43 @@ public static class TextHelpers
     /// <summary>
     /// Gets fullpath of the selected property.
     /// </summary>
-    public static string GetPropertyPath<T>(Expression<Func<T, object?>> expression)
+    public static string GetPropertyPath<T, TValue>(
+        Expression<Func<T, TValue>> expression)
     {
         ArgumentNullException.ThrowIfNull(expression);
 
-        var path = new StringBuilder();
         var current = expression.Body;
 
-        // Handle type conversion (e.g., when property is a value type)
-        if (current is UnaryExpression unary && unary.NodeType == ExpressionType.Convert)
+        // Handle boxing conversions
+        while (current is UnaryExpression { NodeType: ExpressionType.Convert or ExpressionType.ConvertChecked } unary)
         {
             current = unary.Operand;
         }
 
-        // Traverse the chain of MemberExpressions
+        var members = new Stack<string>();
+
         while (current is MemberExpression member)
         {
-            if (path.Length > 0)
+            if (member.Member is not PropertyInfo &&
+                member.Member is not FieldInfo)
             {
-                path.Insert(0, ".");
+                throw new ArgumentException(
+                    "Only property and field access expressions are supported.",
+                    nameof(expression));
             }
 
-            path.Insert(0, member.Member.Name);
-            current = member.Expression;
+            members.Push(member.Member.Name);
+            current = member.Expression!;
         }
 
-        // Verify we've reached the lambda parameter (x => x.Prop...)
-        if (current is not ParameterExpression)
+        if (current != expression.Parameters[0] || members.Count == 0)
         {
-            throw new ArgumentException("The expression is not a valid member access expression.", nameof(expression));
+            throw new ArgumentException(
+                "The expression must represent a member access path.",
+                nameof(expression));
         }
 
-        return path.ToString();
+        return String.Join(".", members);
     }
     
     /// <summary>
