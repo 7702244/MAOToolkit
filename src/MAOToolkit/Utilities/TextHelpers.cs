@@ -592,6 +592,11 @@ public static class TextHelpers
         }
         return new string(array);
     }
+    
+    /// <summary>
+    /// Gets the name from the DisplayAttribute of the selected property or its name.
+    /// </summary>
+    public static string GetDisplayName<T>(Expression<Func<T, object?>> expression) => GetDisplayName<T, object?>(expression);
 
     /// <summary>
     /// Gets the name from the DisplayAttribute of the selected property or its name.
