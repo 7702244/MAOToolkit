@@ -685,8 +685,10 @@ public static class TextHelpers
     /// </returns>
     public static string FillTemplate(
         string template,
-        IReadOnlyDictionary<string, string> values)
+        Dictionary<string, string> values)
     {
+        var lookup = values.GetAlternateLookup<ReadOnlySpan<char>>();
+
         var sb = new StringBuilder(template.Length);
         var span = template.AsSpan();
 
@@ -694,33 +696,24 @@ public static class TextHelpers
         {
             if (span[i] == '{')
             {
-                int end = span.Slice(i + 1).IndexOf('}');
+                int end = span[(i + 1)..].IndexOf('}');
+
                 if (end >= 0)
                 {
                     var macro = span.Slice(i + 1, end);
-
-                    ReadOnlySpan<char> key = macro;
-                    ReadOnlySpan<char> format = default;
-
                     int colon = macro.IndexOf(':');
-                    if (colon >= 0)
-                    {
-                        key = macro[..colon];
-                        format = macro[(colon + 1)..];
-                    }
+                    var key = colon >= 0 ? macro[..colon] : macro;
 
-                    if (values.TryGetValue(key.ToString(), out string? value))
+                    if (lookup.TryGetValue(key, out string? value))
                     {
-                        if (!format.IsEmpty)
+                        if (colon >= 0)
                         {
-                            if (format.Equals("upper".AsSpan(), StringComparison.OrdinalIgnoreCase))
-                            {
+                            var format = macro[(colon + 1)..];
+
+                            if (format.Equals("upper", StringComparison.OrdinalIgnoreCase))
                                 value = value.ToUpperInvariant();
-                            }
-                            else if (format.Equals("lower".AsSpan(), StringComparison.OrdinalIgnoreCase))
-                            {
+                            else if (format.Equals("lower", StringComparison.OrdinalIgnoreCase))
                                 value = value.ToLowerInvariant();
-                            }
                         }
 
                         sb.Append(value);
